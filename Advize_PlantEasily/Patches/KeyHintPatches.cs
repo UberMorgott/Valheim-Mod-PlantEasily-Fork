@@ -2,7 +2,6 @@
 
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection.Emit;
 using HarmonyLib;
 using TMPro;
 using UnityEngine;
@@ -44,15 +43,11 @@ static class KeyHintPatches
     }
 
     [HarmonyPatch(typeof(KeyHints), nameof(KeyHints.UpdateHints))]
-    [HarmonyTranspiler]
-    static IEnumerable<CodeInstruction> UpdateHintsTranspiler(IEnumerable<CodeInstruction> instructions)
+    [HarmonyPostfix]
+    static void UpdateHints(KeyHints __instance)
     {
-        return new CodeMatcher(instructions)
-        .MatchForward(false, new CodeMatch(OpCodes.Call, AccessTools.Method(typeof(PlayerCustomizaton), nameof(PlayerCustomizaton.IsBarberGuiVisible))))
-        .ThrowIfInvalid("Could not patch KeyHints.UpdateHints() (BuildHUD Key Hints)")
-        .Advance(-2)
-        .InsertAndAdvance(instructions: [new(OpCodes.Call, AccessTools.Method(typeof(KeyHintPatches), nameof(SetKeyHintsActive)))])
-        .InstructionEnumeration();
+        if (__instance.m_buildHints && __instance.m_buildHints.activeSelf)
+            SetKeyHintsActive();
     }
 
     //Patch to a completely different class to support all of this thanks to bog witch update
@@ -165,7 +160,7 @@ static class KeyHintPatches
     static void SetKeyHintsActive()
     {
         bool flag = config.ShowHUDKeyHints && HoldingCultivator;
-        _keyboardHint.SetActive(flag);
-        _gamepadHint.SetActive(flag);
+        if (_keyboardHint) _keyboardHint.SetActive(flag);
+        if (_gamepadHint) _gamepadHint.SetActive(flag);
     }
 }
